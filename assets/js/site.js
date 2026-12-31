@@ -305,3 +305,49 @@
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 })();
+
+/* ---------- motion upgrade ---------- */
+(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const all = (s) => Array.from(document.querySelectorAll(s));
+
+  /* light follows the pointer on cards */
+  all('.card, .pcard').forEach(c => {
+    const move = e => {
+      const r = c.getBoundingClientRect();
+      c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    };
+    c.addEventListener('pointermove', move);
+    c.addEventListener('pointerdown', move);
+  });
+
+  const bar = document.createElement('div');
+  bar.className = 'scroll-progress';
+  document.body.appendChild(bar);
+  const name = document.querySelector('.hero-name');
+  const onScroll = () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+    if (name && !still && scrollY < innerHeight) name.style.translate = `0 ${scrollY * 0.18}px`;
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* staggered entrance; content stays visible if anything is unsupported */
+  if (still || !('IntersectionObserver' in window) || !Element.prototype.animate) return;
+  const targets = all('.sec-head, .svc-row, .card, .cta-strip, .val-row, .pcard');
+  const io = new IntersectionObserver(entries => {
+    entries.filter(e => e.isIntersecting).forEach((e, i) => {
+      io.unobserve(e.target);
+      e.target.style.visibility = '';
+      e.target.animate(
+        [{ opacity: 0, translate: '0 50px', scale: '.94' }, { opacity: 1, translate: '0 0', scale: '1' }],
+        { duration: 800, delay: i * 90, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }
+      );
+    });
+  }, { threshold: 0.1 });
+  targets.forEach(el => {
+    if (el.getBoundingClientRect().top > innerHeight) { el.style.visibility = 'hidden'; io.observe(el); }
+  });
+})();
