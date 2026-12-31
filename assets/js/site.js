@@ -1,0 +1,307 @@
+/* Ali Fathy — portfolio interactions */
+(() => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, c = document) => c.querySelector(s);
+  const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
+
+  /* ---------- loader ---------- */
+  const loader = $('#loader');
+  const pct = $('#ldPct');
+  const bar = $('#ldBar');
+  const start = performance.now();
+  const DUR = reduce ? 200 : 1050;
+  (function tick(now) {
+    const p = Math.min(1, (now - start) / DUR);
+    const eased = 1 - Math.pow(1 - p, 3);
+    if (pct) pct.textContent = String(Math.round(eased * 100)).padStart(2, '0');
+    if (bar) bar.style.width = (eased * 100) + '%';
+    if (p < 1) requestAnimationFrame(tick);
+    else {
+      document.body.classList.add('loaded');
+      setTimeout(() => { if (loader) loader.style.display = 'none'; }, 1400);
+    }
+  })(start);
+
+  /* ---------- fit-to-width display type ---------- */
+  const fitEls = $$('[data-fit]');
+  const fitAll = () => {
+    fitEls.forEach(el => {
+      const ratio = parseFloat(el.dataset.fit) || 1;
+      const box = el.parentElement;
+      if (!box) return;
+      const cs = getComputedStyle(box);
+      const w = box.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+      if (!w) return;
+      const target = w * ratio;
+      let size = parseFloat(el.style.fontSize) || 100;
+      for (let i = 0; i < 4; i++) {
+        el.style.fontSize = size + 'px';
+        const actual = el.getBoundingClientRect().width;
+        if (!actual) return;
+        if (Math.abs(actual - target) < 1) break;
+        size = size * (target / actual);
+      }
+      const cap = parseFloat(el.dataset.fitMax || '0');
+      if (cap && size > window.innerHeight * cap) size = window.innerHeight * cap;
+      el.style.fontSize = size.toFixed(2) + 'px';
+    });
+  };
+  /* hero name: one line on desktop, stacked on mobile */
+  const heroName = $('.hero-name');
+  const heroLn = heroName && heroName.querySelector('.ln');
+  const fitHero = () => {
+    if (!heroLn) return;
+    const box = heroName.clientWidth;
+    if (!box) return;
+    const stacked = window.matchMedia('(max-width:760px)').matches;
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:100px;display:inline-block;font-family:var(--disp);text-transform:uppercase;letter-spacing:-.028em;line-height:1';
+    if (stacked) {
+      heroLn.querySelectorAll('.w1,.w2').forEach(el => { el.style.fontSize = ''; });
+      probe.textContent = 'Fathy';
+      document.body.appendChild(probe);
+      const w = probe.getBoundingClientRect().width;
+      probe.remove();
+      if (!w) return;
+      heroLn.style.fontSize = (box / w * 100).toFixed(2) + 'px';
+    } else {
+      probe.innerHTML = '<span style="display:inline-block">Ali</span> <span style="display:inline-block">Fathy</span>';
+      document.body.appendChild(probe);
+      const w = probe.getBoundingClientRect().width;
+      probe.remove();
+      if (!w) return;
+      let size = box / w * 100;
+      const cap = window.innerHeight * 0.46;
+      if (size > cap) size = cap;
+      heroLn.style.fontSize = size.toFixed(2) + 'px';
+    }
+  };
+  fitHero();
+  window.addEventListener('resize', fitHero);
+
+  fitAll();
+  window.addEventListener('resize', fitAll);
+  window.addEventListener('load', () => { fitHero(); fitAll(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitHero(); fitAll(); });
+
+  /* ---------- topbar ---------- */
+  const topbar = $('#topbar');
+  const onScrollTop = () => {
+    if (!topbar) return;
+    topbar.classList.toggle('stuck', window.scrollY > 40);
+  };
+  onScrollTop();
+
+  /* ---------- drawer ---------- */
+  const drawer = $('#drawer');
+  const openBtn = $('#menuOpen');
+  const openDrawer = () => {
+    if (!drawer) return;
+    drawer.classList.add('on');
+    document.body.classList.add('locked');
+    const first = drawer.querySelector('.drawer-nav a');
+    if (first) first.focus({ preventScroll: true });
+  };
+  const closeDrawer = () => {
+    if (!drawer) return;
+    drawer.classList.remove('on');
+    document.body.classList.remove('locked');
+  };
+  if (openBtn) openBtn.addEventListener('click', openDrawer);
+  $$('[data-close]').forEach(el => el.addEventListener('click', closeDrawer));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+  /* ---------- reveals ---------- */
+  const revealEls = $$('.rv, .rv-l');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(en => {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    revealEls.forEach(el => io.observe(el));
+  } else {
+    revealEls.forEach(el => el.classList.add('in'));
+  }
+
+  /* ---------- statement word progress ---------- */
+  const stLine = $('#stLine');
+  const stWords = stLine ? $$('.w, .st-chip', stLine) : [];
+  const stTick = () => {
+    if (!stLine || !stWords.length) return;
+    const r = stLine.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const p = Math.max(0, Math.min(1, (vh * 0.82 - r.top) / (r.height + vh * 0.30)));
+    const n = Math.round(p * stWords.length * 1.12);
+    stWords.forEach((w, i) => {
+      const on = i < n;
+      w.classList.toggle('on', on);
+      if (w.classList.contains('w') && w.classList.contains('hot')) w.style.opacity = on ? 1 : 0.14;
+    });
+  };
+
+  /* ---------- services ---------- */
+  const svcList = $('#svcList');
+  const svcImgs = $$('#svcPreview img');
+  const setSvc = (i) => {
+    svcImgs.forEach(img => img.classList.toggle('on', Number(img.dataset.svc) === i));
+    if (svcList) $$('.svc-row', svcList).forEach((r, j) => r.classList.toggle('act', j === i));
+  };
+  if (svcList) {
+    $$('.svc-row', svcList).forEach((row, i) => {
+      row.addEventListener('mouseenter', () => setSvc(i));
+      row.addEventListener('focus', () => setSvc(i));
+      row.addEventListener('click', () => setSvc(i));
+    });
+  }
+
+  /* ---------- values: first row open by default ---------- */
+  const valRows = $$('#valList .val-row');
+  if (valRows.length) valRows[0].classList.add('act');
+
+  /* ---------- values: tap to open on touch ---------- */
+  $$('#valList .val-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const was = row.classList.contains('act');
+      $$('#valList .val-row').forEach(r => r.classList.remove('act'));
+      if (!was) row.classList.add('act');
+    });
+  });
+
+  /* ---------- card tilt ---------- */
+  const tiltEls = $$('.pcard, .card');
+  if (!reduce && window.matchMedia('(hover:hover)').matches) {
+    tiltEls.forEach(card => {
+      let raf = null, tx = 0, ty = 0;
+      card.addEventListener('mousemove', (e) => {
+        const r = card.getBoundingClientRect();
+        tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+        ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          card.style.transform = `perspective(900px) rotateY(${tx * 4.2}deg) rotateX(${-ty * 4.2}deg) translateY(0px)`;
+          raf = null;
+        });
+      });
+      card.addEventListener('mouseleave', () => { card.style.transform = ''; });
+    });
+  }
+
+  /* ---------- drag rail ---------- */
+  const outer = $('#railOuter');
+  const rail = $('#rail');
+  const railBar = $('#railBar');
+  if (outer && rail) {
+    let x = 0, target = 0, min = 0, v = 0, dragging = false, startX = 0, startTarget = 0, moved = 0, raf = null;
+
+    const measure = () => {
+      min = Math.min(0, outer.clientWidth - rail.scrollWidth);
+      x = Math.max(min, Math.min(0, x));
+      target = x;
+      paint();
+    };
+    const paint = () => {
+      rail.style.transform = `translate3d(${x}px,0,0)`;
+      const span = Math.abs(min) || 1;
+      const prog = Math.min(1, Math.abs(x) / span);
+      if (railBar) {
+        railBar.style.width = (22 + prog * 78) + '%';
+        railBar.style.marginLeft = (prog * 0) + '%';
+      }
+    };
+    const loop = () => {
+      if (!dragging) {
+        v *= 0.94;
+        if (Math.abs(v) < 0.08) { v = 0; raf = null; return; }
+        target = Math.max(min, Math.min(0, target + v));
+      }
+      x += (target - x) * 0.22;
+      if (Math.abs(target - x) < 0.2) x = target;
+      paint();
+      if (dragging || v) raf = requestAnimationFrame(loop);
+      else raf = null;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    outer.addEventListener('scroll', () => {
+      const span = (outer.scrollWidth - outer.clientWidth) || 1;
+      const prog = Math.min(1, outer.scrollLeft / span);
+      if (railBar) railBar.style.width = (22 + prog * 78) + '%';
+    }, { passive: true });
+
+    outer.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
+      dragging = true; moved = 0;
+      startX = e.clientX; startTarget = target;
+      outer.classList.add('drag');
+      outer.setPointerCapture && outer.setPointerCapture(e.pointerId);
+      kick();
+    });
+    outer.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      moved = Math.max(moved, Math.abs(dx));
+      const prev = target;
+      target = Math.max(min - 60, Math.min(60, startTarget + dx));
+      v = (target - prev) * 0.55;
+      kick();
+    });
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      outer.classList.remove('drag');
+      target = Math.max(min, Math.min(0, target));
+      kick();
+    };
+    outer.addEventListener('pointerup', end);
+    outer.addEventListener('pointercancel', end);
+    outer.addEventListener('pointerleave', () => { if (dragging) end(); });
+    outer.addEventListener('click', (e) => { if (moved > 8) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+    /* native wheel / trackpad horizontal */
+    outer.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      target = Math.max(min, Math.min(0, target - e.deltaX * 1.15));
+      kick();
+    }, { passive: false });
+
+    window.addEventListener('resize', measure);
+    measure();
+    setTimeout(measure, 600);
+    window.addEventListener('load', measure);
+  }
+
+  /* ---------- contact form -> mailto ---------- */
+  const form = $('#form');
+  const note = $('#formNote');
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = ($('#fname') || {}).value || '';
+      const email = ($('#femail') || {}).value || '';
+      const msg = ($('#fmsg') || {}).value || '';
+      if (!name.trim() || !email.trim() || !msg.trim()) {
+        if (note) { note.textContent = 'Fill all three and it will open your mail app'; note.style.color = '#ec0613'; }
+        return;
+      }
+      const subject = `Project enquiry — ${name}`;
+      const body = `${msg}\n\n— ${name}\n${email}`;
+      window.location.href = `mailto:alifathy20071010@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      if (note) { note.textContent = 'Opening your mail app…'; note.style.color = '#8b8b90'; }
+    });
+  }
+
+  /* ---------- scroll rAF ---------- */
+  let ticking = false;
+  const onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      onScrollTop();
+      stTick();
+      ticking = false;
+    });
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
